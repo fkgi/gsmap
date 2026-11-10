@@ -287,11 +287,16 @@ mwd-Set must be absent in version greater 1.
 	RoutingInfoForSM-Res ::= SEQUENCE {
 		imsi                     IMSI,
 		locationInfoWithLMSI [0] LocationInfoWithLMSI,
+		forwardingData       [1] ForwardingData,
 		mwd-Set              [2] BOOLEAN              OPTIONAL,
 		extensionContainer   [4] ExtensionContainer   OPTIONAL,
 		...,
 		-- ^^^^^^ R99 ^^^^^^
 		ip-sm-gwGuidance     [5] IP-SM-GW-Guidance    OPTIONAL }
+
+	ForwardingData	 ::= SEQUENCE{
+		forwardedToNumber [5] IMPLICIT IsdnAddressString,
+		forwardingOptions [6] IMPLICIT ForwardingOptions OPTIONAL}
 */
 type RoutingInfoForSmRes struct {
 	InvokeID int8 `json:"id"`

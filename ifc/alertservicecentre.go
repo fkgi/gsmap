@@ -110,7 +110,7 @@ func (AlertServiceCentreWithoutResult) Unmarshal(id int8, _ *int8, buf *bytes.Bu
 }
 
 /*
-alertServiceCentremust not be used in version 1.
+alertServiceCentre must not be used in version 1.
 
 alertServiceCentre  OPERATION ::= {	--Timer s
 	ARGUMENT
