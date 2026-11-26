@@ -143,7 +143,7 @@ Content-Type: application/json
 | TC-END | POST /dialog/{id}/end &Dagger; | yes | 200 OK | yes |
 | TC-ABORT | POST /dialog/{id}/abort &Dagger; | no | 406 NotAcceptable | no |
 | discard session | DELETE /dialog/{id} &Dagger; | no | 503 ServiceUnavailable | no |
-| AC ver fallback | - | - | 302 Moved Permanently<br>Location: /mapmsg/v1/{context}/{version} | no |
+| AC ver fallback | - | - | 301 Moved Permanently<br>Location: /mapmsg/v1/{context}/{version} | no |
 
 - &dagger; `201 Created` is used if the TC-CONTINUE is response of TC-BEGIN. `202 Accepted` is used if the TC-CONTINUE is response of TC-CONTINUE.
 - &Dagger; `204 No content` will be returned if request is TC-END/ABORT or discard.

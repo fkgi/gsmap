@@ -103,7 +103,7 @@ func (t *Transaction) End(c ...gsmap.Component) {
 // Result error is io.EOF if response is TC-End.
 func (t *Transaction) Continue(c ...gsmap.Component) ([]gsmap.Component, error) {
 	if GetTransaction(t.otid) == nil {
-		return nil, &TcAbort{dtid: t.otid, pCause: TcUnrecognizedMessageType}
+		return nil, TcAbort{dtid: t.otid, pCause: TcUnrecognizedMessageType}
 	}
 
 	msg := t.send(&TcContinue{otid: t.otid, dtid: t.dtid, component: c})
@@ -113,7 +113,7 @@ func (t *Transaction) Continue(c ...gsmap.Component) ([]gsmap.Component, error) 
 	case *TcEnd:
 		return m.component, io.EOF
 	case *TcAbort:
-		return nil, m
+		return nil, *m
 	default:
 		panic("unexpected response")
 	}
@@ -185,7 +185,7 @@ func DialTC(ctx gsmap.AppContext, cdpa xua.SCCPAddr, cgpa xua.SCCPAddr, handshak
 			e = io.EOF
 		}
 	case *TcAbort:
-		e = m
+		e = *m
 		if d, ok := m.uCause.(*AARE); !ok {
 		} else if d.Result == RejectPermanent && d.ResultSrc == SrcUsrACNameNotSupported {
 			e = FallbackError{Context: d.Context}
@@ -295,7 +295,7 @@ func acceptTC(msg *TcBegin, cgpa xua.SCCPAddr) {
 		case *TcEnd:
 			following(t, m.component, io.EOF)
 		case *TcAbort:
-			following(t, nil, m)
+			following(t, nil, *m)
 		default:
 			panic("unexpected response")
 		}

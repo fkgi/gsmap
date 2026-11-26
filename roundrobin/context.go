@@ -5,6 +5,7 @@ import (
 	"github.com/fkgi/gsmap/ifc"
 	"github.com/fkgi/gsmap/ifd"
 	"github.com/fkgi/gsmap/ife"
+	"github.com/fkgi/gsmap/ifj"
 )
 
 func getContext(n, v string) gsmap.AppContext {
@@ -89,6 +90,15 @@ func getContext(n, v string) gsmap.AppContext {
 		case "v3":
 			return ife.ShortMsgMTRelay3
 		}
+	case "AnyTimeEnquiry":
+		switch v {
+		case "v1":
+			return ifj.AnyTimeEnquiry1
+		case "v2":
+			return ifj.AnyTimeEnquiry2
+		case "v3":
+			return ifj.AnyTimeEnquiry3
+		}
 	}
 	return 0
 }
@@ -145,6 +155,12 @@ func getContextName(c gsmap.AppContext) (string, string) {
 		return "ShortMsgMTRelay", "v2"
 	case ife.ShortMsgMTRelay3:
 		return "ShortMsgMTRelay", "v3"
+	case ifj.AnyTimeEnquiry1:
+		return "AnyTimeEnquiry", "v1"
+	case ifj.AnyTimeEnquiry2:
+		return "AnyTimeEnquiry", "v2"
+	case ifj.AnyTimeEnquiry3:
+		return "AnyTimeEnquiry", "v3"
 	}
 	return "", ""
 }

@@ -125,7 +125,7 @@ func (c *ASP) acceptAndServe(se *SignalingPoint) {
 func (c *ASP) recieve(se *SignalingPoint) {
 	for {
 		data, e := sctpRecvmsg(c.sock)
-		if eno, ok := e.(*syscall.Errno); ok && eno.Temporary() {
+		if eno, ok := e.(syscall.Errno); ok && eno.Temporary() {
 			continue
 		} else if e != nil {
 			break

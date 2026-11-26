@@ -63,6 +63,15 @@ func handleOutgoingDialog(w http.ResponseWriter, r *http.Request) {
 				"fallback is required", e.Error(), w)
 		}
 		return
+	} else if ab, ok := e.(tcap.TcAbort); ok {
+		if c, _ := ab.Cause(); c == tcap.TcTimeout {
+			httpErr(r.URL.Path, txjson, http.StatusServiceUnavailable,
+				"request timeout", e.Error(), w)
+		} else {
+			httpErr(r.URL.Path, txjson, http.StatusNotAcceptable,
+				"aborted", e.Error(), w)
+		}
+		return
 	} else {
 		httpErr(r.URL.Path, txjson, http.StatusInternalServerError,
 			"failed to dial TC", e.Error(), w)

@@ -14,6 +14,7 @@ import (
 LocationInfoWithLMSI
 
 	LocationInfoWithLMSI ::= SEQUENCE {
+		roamingNumber      [0] ISDN-AddressString,
 		networkNode-Number [1] ISDN-AddressString,
 		lmsi                   LMSI               OPTIONAL,
 		extensionContainer     ExtensionContainer OPTIONAL,
@@ -42,8 +43,9 @@ msc-number can be the MSC number or the SMS Router number or the MME number for 
 sgsn-number can be the SGSN number or the SMS Router number.
 */
 type LocationInfoWithLMSI struct {
-	NodeNumber NodeNumber
-	LMSI       teldata.LMSI
+	RoamingNumber gsmap.AddressString
+	NodeNumber    NodeNumber
+	LMSI          teldata.LMSI
 	// Extension
 	// NumberIsGPRS      bool
 	AdditionalNumber NodeNumber
@@ -60,15 +62,20 @@ func (l LocationInfoWithLMSI) MarshalJSON() ([]byte, error) {
 		SGSN *gsmap.AddressString `json:"sgsn-Number,omitempty"`
 	}
 	j := struct {
-		NN   gsmap.AddressString `json:"networkNode-Number"`
-		LMSI *teldata.LMSI       `json:"lmsi,omitempty"`
-		GPRS bool                `json:"gprsNodeIndicator,omitempty"`
-		ANN  *AdditionalNumber   `json:"additional-Number,omitempty"`
-	}{
-		NN:   l.NodeNumber.Address,
-		GPRS: l.NodeNumber.IsGPRS,
+		RN   *gsmap.AddressString `json:"roamingNumber,omitempty"`
+		NN   *gsmap.AddressString `json:"networkNode-Number,omitempty"`
+		LMSI *teldata.LMSI        `json:"lmsi,omitempty"`
+		GPRS bool                 `json:"gprsNodeIndicator,omitempty"`
+		ANN  *AdditionalNumber    `json:"additional-Number,omitempty"`
+	}{}
+	if !l.RoamingNumber.IsEmpty() {
+		j.RN = &l.RoamingNumber
+	} else if !l.NodeNumber.Address.IsEmpty() {
+		j.NN = &l.NodeNumber.Address
+		j.GPRS = l.NodeNumber.IsGPRS
+	} else {
+		j.NN = &gsmap.AddressString{}
 	}
-
 	if !l.LMSI.IsEmpty() {
 		j.LMSI = &l.LMSI
 	}
@@ -83,9 +90,10 @@ func (l LocationInfoWithLMSI) MarshalJSON() ([]byte, error) {
 
 func (l *LocationInfoWithLMSI) UnmarshalJSON(b []byte) (e error) {
 	j := struct {
-		NN   gsmap.AddressString `json:"networkNode-Number"`
-		LMSI *teldata.LMSI       `json:"lmsi,omitempty"`
-		GPRS bool                `json:"gprsNodeIndicator,omitempty"`
+		RN   *gsmap.AddressString `json:"roamingNumber,omitempty"`
+		NN   *gsmap.AddressString `json:"networkNode-Number,omitempty"`
+		LMSI *teldata.LMSI        `json:"lmsi,omitempty"`
+		GPRS bool                 `json:"gprsNodeIndicator,omitempty"`
 		ANN  *struct {
 			MSC  *gsmap.AddressString `json:"msc-Number,omitempty"`
 			SGSN *gsmap.AddressString `json:"sgsn-Number,omitempty"`
@@ -93,8 +101,12 @@ func (l *LocationInfoWithLMSI) UnmarshalJSON(b []byte) (e error) {
 	}{}
 
 	if e = json.Unmarshal(b, &j); e == nil {
-		l.NodeNumber.Address = j.NN
-		l.NodeNumber.IsGPRS = j.GPRS
+		if j.RN != nil {
+			l.RoamingNumber = *j.RN
+		} else if j.NN != nil {
+			l.NodeNumber.Address = *j.NN
+			l.NodeNumber.IsGPRS = j.GPRS
+		}
 		if j.LMSI != nil {
 			l.LMSI = *j.LMSI
 		}
@@ -113,8 +125,14 @@ func (l *LocationInfoWithLMSI) UnmarshalJSON(b []byte) (e error) {
 func (l LocationInfoWithLMSI) marshal() []byte {
 	buf := new(bytes.Buffer)
 
-	// networkNode-Number, context_specific(80) + primitive(00) + 1(01)
-	gsmap.WriteTLV(buf, 0x81, l.NodeNumber.Address.Bytes())
+	// roamingNumber, context_specific(80) + primitive(00) + 0(00)
+	if !l.RoamingNumber.IsEmpty() {
+		gsmap.WriteTLV(buf, 0x80, l.RoamingNumber.Bytes())
+
+		// networkNode-Number, context_specific(80) + primitive(00) + 1(01)
+	} else if !l.NodeNumber.Address.IsEmpty() {
+		gsmap.WriteTLV(buf, 0x81, l.NodeNumber.Address.Bytes())
+	}
 
 	// lmsi, universal(00) + primitive(00) + octet_string(04)
 	if !l.LMSI.IsEmpty() {
@@ -148,18 +166,35 @@ func (l LocationInfoWithLMSI) marshal() []byte {
 func (l *LocationInfoWithLMSI) unmarshal(data []byte) error {
 	buf := bytes.NewBuffer(data)
 
-	// networkNode-Number, context_specific(80) + primitive(00) + 1(01)
-	if _, v, e := gsmap.ReadTLV(buf, 0x81); e != nil {
-		return e
-	} else if l.NodeNumber.Address, e = gsmap.DecodeAddressString(v); e != nil {
+	t, v, e := gsmap.ReadTLV(buf, 0x00)
+	if e != nil {
 		return e
 	}
 
-	t, v, e := gsmap.ReadTLV(buf, 0x00)
-	if e == io.EOF {
-		return nil
-	} else if e != nil {
-		return e
+	// roamingNumber, context_specific(80) + primitive(00) + 0(00)
+	if t == 0x80 {
+		if l.RoamingNumber, e = gsmap.DecodeAddressString(v); e != nil {
+			return e
+		}
+
+		if t, v, e = gsmap.ReadTLV(buf, 0x00); e == io.EOF {
+			return nil
+		} else if e != nil {
+			return e
+		}
+	}
+
+	// networkNode-Number, context_specific(80) + primitive(00) + 1(01)
+	if t == 0x81 {
+		if l.NodeNumber.Address, e = gsmap.DecodeAddressString(v); e != nil {
+			return e
+		}
+
+		if t, v, e = gsmap.ReadTLV(buf, 0x00); e == io.EOF {
+			return nil
+		} else if e != nil {
+			return e
+		}
 	}
 
 	// lmsi, universal(00) + primitive(00) + octet_string(04)

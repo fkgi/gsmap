@@ -121,8 +121,8 @@ func (SubscriberBusyForMT_SMS) Unmarshal(id int8, buf *bytes.Buffer) (gsmap.Retu
 
 	// GprsConnectionSuspended, universal(00) + primitive(00) + null(05)
 	if t == 0x05 {
-		if len(v) != 1 {
-			return nil, gsmap.UnexpectedEnumValue(v)
+		if len(v) != 0 {
+			return nil, gsmap.UnexpectedTLV("invalid NULL parameter")
 		}
 		err.GprsConnectionSuspended = true
 	}
