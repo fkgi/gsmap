@@ -36,11 +36,19 @@ func init() {
 		log.Println("[INFO]", "AS state update:", s)
 	}
 	tcap.TraceRxMessage = func(m tcap.Message, e error) {
-		log.Printf("[INFO] Rx MAP message handling: error=%v\n%s", e, m)
+		if m == nil {
+			log.Printf("[INFO] Rx MAP message handling: error=%v", e)
+		} else {
+			log.Printf("[INFO] Rx MAP message handling: error=%v\n%s", e, m)
+		}
 		count(m, true)
 	}
 	tcap.TraceTxMessage = func(m tcap.Message, e error) {
-		log.Printf("[INFO] Tx MAP message handling: error=%v\n%s", e, m)
+		if m == nil {
+			log.Printf("[INFO] Tx MAP message handling: error=%v", e)
+		} else {
+			log.Printf("[INFO] Tx MAP message handling: error=%v\n%s", e, m)
+		}
 		count(m, false)
 	}
 
@@ -61,6 +69,13 @@ func init() {
 	}
 	xua.DrstNotify = func(pc []xua.PointCode) {
 		log.Printf("[INFO] Rx DRST for PC=%v", pc)
+	}
+
+	xua.RxFailureNotify = func(e error, _ []byte) {
+		log.Printf("[INFO] Failed to Rx data: %v", e)
+	}
+	xua.TxFailureNotify = func(e error, _ []byte) {
+		log.Printf("[INFO] Failed to Tx data: %v", e)
 	}
 }
 

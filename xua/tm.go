@@ -82,17 +82,21 @@ func (m *DATA) handle(c *ASP) (e error) {
 			if PayloadHandler != nil {
 				PayloadHandler(m.data)
 			} else if m.data.ReturnOnError {
+				udts := UnitData{
+					Cause: SubsystemFailure,
+					CgPA:  m.data.CdPA, CdPA: m.data.CgPA,
+					Data: m.data.Data}
+				if m.data.HopCounter != 0 {
+					udts.HopCounter = 15
+				}
 				c.msgQ <- &DATA{
-					na:  m.na,
-					ctx: m.ctx,
-					opc: m.dpc,
-					dpc: m.opc,
-					ni:  m.ni,
-					sls: m.sls,
-					data: UnitData{
-						Cause: SubsystemFailure,
-						CgPA:  m.data.CdPA, CdPA: m.data.CgPA,
-						Data: m.data.Data}}
+					na:   m.na,
+					ctx:  m.ctx,
+					opc:  m.dpc,
+					dpc:  m.opc,
+					ni:   m.ni,
+					sls:  m.sls,
+					data: udts}
 			}
 		} else {
 			// handle SCCP answer

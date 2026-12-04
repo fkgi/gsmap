@@ -160,22 +160,30 @@ func (c *ASP) recieve(se *SignalingPoint) {
 			}
 		}
 
-		if msg, ok := m.(*DATA); ok && msg.data.Cause == 0 {
-			if PayloadHandler == nil {
+		if msg, ok := m.(*DATA); ok {
+			if msg.data.Cause != 0 {
+				sharedQ <- msg.data
+				workerCheck()
+				continue
+			} else if PayloadHandler == nil {
 				if msg.data.ReturnOnError {
 					seq := <-se.sequence
 					se.sequence <- seq + 1
+					udts := UnitData{
+						Cause: SubsystemFailure,
+						CgPA:  msg.data.CdPA, CdPA: msg.data.CgPA,
+						Data: msg.data.Data}
+					if msg.data.HopCounter != 0 {
+						udts.HopCounter = 15
+					}
 					c.msgQ <- &DATA{
-						na:  se.NetAppearance,
-						ctx: c.ctx,
-						opc: se.LocalPointCode,
-						dpc: se.GwPointCode,
-						ni:  se.NetIndicator,
-						sls: seq & SLSMask,
-						data: UnitData{
-							Cause: SubsystemFailure,
-							CgPA:  msg.data.CdPA, CdPA: msg.data.CgPA,
-							Data: msg.data.Data},
+						na:     se.NetAppearance,
+						ctx:    c.ctx,
+						opc:    se.LocalPointCode,
+						dpc:    se.GwPointCode,
+						ni:     se.NetIndicator,
+						sls:    seq & SLSMask,
+						data:   udts,
 						result: make(chan error, 1)}
 				}
 				continue

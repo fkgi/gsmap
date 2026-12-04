@@ -18,6 +18,7 @@ var (
 	activeWorkers = make(chan int, 1)
 
 	PayloadHandler func(UnitData) = nil
+	ErrorHandler   func(UnitData) = nil
 )
 
 func init() {
@@ -25,7 +26,11 @@ func init() {
 	for range minWorkers {
 		go func() {
 			for req, ok := <-sharedQ; ok; req, ok = <-sharedQ {
-				PayloadHandler(req)
+				if req.Cause == 0 {
+					PayloadHandler(req)
+				} else if ErrorHandler != nil {
+					ErrorHandler(req)
+				}
 			}
 		}()
 	}
@@ -52,7 +57,11 @@ func workerCheck() {
 				select {
 				case req, ok := <-sharedQ:
 					if ok {
-						PayloadHandler(req)
+						if req.Cause == 0 {
+							PayloadHandler(req)
+						} else if ErrorHandler != nil {
+							ErrorHandler(req)
+						}
 						t.Reset(cooltime)
 					} else {
 						run = false
@@ -352,6 +361,7 @@ func (se *SignalingPoint) Write(ud UnitData) error {
 	res := make(chan error)
 	seq := <-se.sequence
 	se.sequence <- seq + 1
+	ud.ReturnOnError = ErrorHandler != nil
 	c.msgQ <- &DATA{
 		na:     se.NetAppearance,
 		ctx:    c.ctx,

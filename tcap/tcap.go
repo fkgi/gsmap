@@ -10,7 +10,14 @@ import (
 )
 
 var (
+	// Response wait timer
 	Tw = time.Second * 30
+
+	// Return on error request flag
+	// RoE = true
+
+	// XUDT flag
+	ExtendedUDT = false
 )
 
 // ComponentHandler handle continue component of active transaction.
@@ -136,6 +143,43 @@ func HandlePayload(ud xua.UnitData) {
 			t.rxStack <- msg
 			deregister(t)
 		}
+
+	default:
+		if TraceRxMessage != nil {
+			TraceRxMessage(nil, fmt.Errorf("unknown message tag: %v", t))
+		}
+	}
+}
+
+func HandleUDTS(ud xua.UnitData) {
+	t, v, e := gsmap.ReadTLV(bytes.NewBuffer(ud.Data), 0x00)
+	if e != nil {
+		if TraceRxMessage != nil {
+			TraceRxMessage(nil, fmt.Errorf("invalid data: %v", e))
+		}
+		return
+	}
+	switch t {
+	case 0x62: // Begin
+		if msg, e := unmarshalTcBegin(v); e != nil {
+		} else if t := GetTransaction(msg.otid); t == nil {
+		} else if len(t.rxStack) == cap(t.rxStack) {
+			deregister(t)
+		} else {
+			t.rxStack <- &TcAbort{
+				dtid:   msg.otid,
+				pCause: TcUDTS}
+		}
+	case 0x65: // Continue
+		if msg, e := unmarshalTcContinue(v); e != nil {
+		} else if t := GetTransaction(msg.otid); t == nil {
+		} else if len(t.rxStack) == cap(t.rxStack) {
+			deregister(t)
+		} else {
+			t.rxStack <- &TcAbort{
+				dtid:   msg.otid,
+				pCause: TcUDTS}
+		}
 	}
 }
 
@@ -152,11 +196,15 @@ func send(cdpa, cgpa xua.SCCPAddr, msg Message) (e error) {
 	if EndPoint == nil {
 		e = fmt.Errorf("failed to select destination")
 	} else {
+		var hop uint8 = 0
+		if ExtendedUDT {
+			hop = 15
+		}
 		e = EndPoint.Write(xua.UnitData{
-			ReturnOnError: false,
-			CdPA:          cdpa,
-			CgPA:          cgpa,
-			Data:          msg.marshalTc()})
+			HopCounter: hop,
+			CdPA:       cdpa,
+			CgPA:       cgpa,
+			Data:       msg.marshalTc()})
 	}
 	if TraceTxMessage != nil {
 		TraceTxMessage(msg, e)

@@ -70,6 +70,7 @@ const (
 	TcTimeout       Cause = 0x10
 	TcNoDestination Cause = 0x11
 	TcDiscard       Cause = 0x12
+	TcUDTS          Cause = 0x13
 )
 
 func (c Cause) String() string {
@@ -90,8 +91,10 @@ func (c Cause) String() string {
 		return "noDestinationFound(internal)"
 	case TcDiscard:
 		return "discard(internal)"
+	case TcUDTS:
+		return "SCCP UDTS response(internal)"
 	default:
-		return fmt.Sprintf("p-abortCause: unknown(%x)", byte(c))
+		return fmt.Sprintf("p-abortCause: unknown(0x%x)", byte(c))
 	}
 }
 

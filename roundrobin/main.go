@@ -65,6 +65,11 @@ func main() {
 		tcap.Tw = time.Second * time.Duration(t)
 	}
 
+	if os.Getenv("RETURN_ON_ERROR") == "yes" {
+		xua.ErrorHandler = tcap.HandleUDTS
+	}
+	tcap.ExtendedUDT = os.Getenv("EXTENDED_UDT") == "yes"
+
 	la, e := xua.ParseSCTPAddr(os.Getenv("LOCAL_ADDR"))
 	if e != nil {
 		log.Fatalln("[ERROR]", "invalid local address:", e)

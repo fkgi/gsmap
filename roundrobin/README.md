@@ -3,7 +3,46 @@
 It is an HTTP server for round-robin debugging of MAP (Mobile Application Protocol) messages.
 The server utilizes the MAP/TCAP/SCCP+M3UA/SCTP protocol stack and provides HTTP APIs to send, receive, and control MAP dialogs.
 
-<img width="500" alt="Image" src="https://github.com/user-attachments/assets/73299f61-511b-45a7-9cb9-f0baf3b62005" />
+```mermaid
+flowchart TD
+roundrobin
+subgraph HTTP
+    client[HTTP client]
+    server[HTTP server]
+end
+subgraph Sigtran
+peer1[Sigtran MAP peer #1]
+peer2[Sigtran MAP peer #2]
+peerN[Sigtran MAP peer #N]
+end
+roundrobin <--> peer1
+roundrobin <--> peer2
+roundrobin <--> peerN
+client --> roundrobin
+roundrobin --> server
+
+```
+```mermaid
+sequenceDiagram
+    actor user
+    participant client as HTTP client
+    participant server as HTTP server
+    participant roundrobin
+    participant peer as Sigtran MAP peer
+
+    user -) client: Call new request
+    client ->> +roundrobin: HTTP POST with JSON boject
+    roundrobin ->> +peer: Sigtran MAP Request
+    Note over peer: message handling
+    peer -->> -roundrobin: Sigtran MAP Answer
+    roundrobin -->> -client: HTTP response with JSON object
+    user -) peer: Call new request
+    peer ->> +roundrobin: Sigtran MAP Request
+    roundrobin ->> +server: HTTP POST with JSON boject
+    Note over server: message handling
+    server -->> -roundrobin: HTTP response with JSON boject
+    roundrobin -->> -peer: Sigtran MAP Answer
+```
 
 Round-Robin can connect to multiple peer node.
 But there is no routing function. Round-Robin select destination only by loadshare.
@@ -14,12 +53,6 @@ But there is no routing function. Round-Robin select destination only by loadsha
 - Compatible with various MAP Application Contexts
 - APIs for status and statistics
 - SCTP multi-homing support
-
-## Build
-```sh
-cd roundrobin
-go build -o roundrobin
-```
 
 # Usage
 No commandline options. Configuration parameters are indicated by environment variable.
@@ -82,6 +115,14 @@ This value is always used for DPC of outgoing message (no GTT function).
 - `TIMEOUT`  
 Message timeout (seconds). Default is `30`.
 
+- `RETURN_ON_ERROR`  
+Return on Error flag is enabled on SCCP message (`yes`/`no`).
+Default value is `no`.
+
+- `EXTENDED_UDT`  
+XUDT is used on SCCP message (`yes`/`no`).
+Default value is `no`.
+
 - `LOCALAPI_ADDR`  
 Local listening address and port for receiving HTTP REST request.
 Value must have format `[host]:port`.
@@ -97,7 +138,8 @@ IP address is resolved from hostname if hostname is specified.
 `port` is port number.
 
 - `VERBOSE`  
-Verbose log mode. Message trace log is logged.
+Verbose log mode (`yes`/`no`). Message trace log is logged.
+Default value is `no`.
 
 # HTTP API
 ## Request URI

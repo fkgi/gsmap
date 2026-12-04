@@ -64,6 +64,8 @@ func (c Cause) String() string {
 }
 
 /*
+UnitData of SCCP
+
 Unitdata (UDT, code=0x09)
 
 	Message type code     F 1 octet
@@ -72,17 +74,42 @@ Unitdata (UDT, code=0x09)
 	Calling party address V 3- octets
 	Data                  V 2- octets
 
-Unitdata Service (UDTS, code=0x0x0a)
+Unitdata Service (UDTS, code=0x0a)
 
 	Message type code     F 1 octet
 	Return cause          F 1 octet
 	Called party address  V 3- octets
 	Calling party address V 3- octets
 	Data                  V 2– octets
+
+Extended Unitdata (XUDT, code=0x11)
+
+	Message type code     F 1 octet
+	Protocol class        F 1 octet
+	Hop Counter           F 1 octet
+	Called party address  V 3- octets
+	Calling party address V 3- octets
+	Data                  V 2- octets
+	Segmentation          O 6 octet
+	Importance            O 3 octet
+	End of optional param O 1 octet
+
+Extended Unitdata Service (XUDTS, code=0x12)
+
+	Message type code     F 1 octet
+	Return cause          F 1 octet
+	Hop Counter           F 1 octet
+	Called party address  V 3- octets
+	Calling party address V 3- octets
+	Data                  V 2– octets
+	Segmentation          O 6 octet
+	Importance            O 3 octet
+	End of optional param O 1 octet
 */
 type UnitData struct {
 	ReturnOnError bool
 	ProtocolClass uint8
+	HopCounter    uint8
 	Cause         Cause
 	CgPA          SCCPAddr
 	CdPA          SCCPAddr
@@ -90,24 +117,43 @@ type UnitData struct {
 }
 
 func (u *UnitData) marshal() []byte {
-	ud := new(bytes.Buffer)
-	if u.Cause == 0 {
-		ud.WriteByte(0x09)
-		if u.ReturnOnError {
-			ud.WriteByte((u.ProtocolClass & 0x0f) | 0x80)
-		} else {
-			ud.WriteByte(u.ProtocolClass & 0x0f)
-		}
-	} else {
-		ud.WriteByte(0x0a)
-		ud.WriteByte(byte(u.Cause & 0x00ff))
-	}
-
-	ud.WriteByte(3)
 	cdpa := u.CdPA.marshalSCCP()
-	ud.WriteByte(byte(3 + len(cdpa)))
 	cgpa := u.CgPA.marshalSCCP()
-	ud.WriteByte(byte(3 + len(cdpa) + len(cgpa)))
+
+	ud := new(bytes.Buffer)
+	if u.HopCounter == 0 {
+		if u.Cause == 0 { // UDT
+			ud.WriteByte(0x09)
+			if u.ReturnOnError {
+				ud.WriteByte((u.ProtocolClass & 0x0f) | 0x80)
+			} else {
+				ud.WriteByte(u.ProtocolClass & 0x0f)
+			}
+		} else { // UDTS
+			ud.WriteByte(0x0a)
+			ud.WriteByte(byte(u.Cause & 0x00ff))
+		}
+		ud.WriteByte(3)
+		ud.WriteByte(3 + byte(len(cdpa)))
+		ud.WriteByte(3 + byte(len(cdpa)+len(cgpa)))
+	} else {
+		if u.Cause == 0 { // XUDT
+			ud.WriteByte(0x11)
+			if u.ReturnOnError {
+				ud.WriteByte((u.ProtocolClass & 0x0f) | 0x80)
+			} else {
+				ud.WriteByte(u.ProtocolClass & 0x0f)
+			}
+		} else { // XUDTS
+			ud.WriteByte(0x12)
+			ud.WriteByte(byte(u.Cause & 0x00ff))
+		}
+		ud.WriteByte(u.HopCounter)
+		ud.WriteByte(4)
+		ud.WriteByte(4 + byte(len(cdpa)))
+		ud.WriteByte(4 + byte(len(cdpa)+len(cgpa)))
+		ud.WriteByte(0x00)
+	}
 
 	ud.WriteByte(byte(len(cdpa)))
 	ud.Write(cdpa)
@@ -120,28 +166,50 @@ func (u *UnitData) marshal() []byte {
 }
 
 func (u *UnitData) unmarshal(d []byte) error {
+	var pos []byte
+
 	buf := bytes.NewReader(d)
 	if t, e := buf.ReadByte(); e != nil {
 		return e
 	} else {
 		switch t {
-		case 0x09:
+		case 0x09: // UDT
 			if t, e = buf.ReadByte(); e != nil {
 				return e
 			}
 			u.ReturnOnError = t&0x80 == 0x80
 			u.ProtocolClass = t & 0x0f
-		case 0x0a:
+			pos = make([]byte, 3)
+		case 0x0a: // UDTS
 			if t, e = buf.ReadByte(); e != nil {
 				return e
 			}
 			u.Cause = Cause(t) | 0x0100
+			pos = make([]byte, 3)
+		case 0x11: // XUDT
+			if t, e = buf.ReadByte(); e != nil {
+				return e
+			}
+			u.ReturnOnError = t&0x80 == 0x80
+			u.ProtocolClass = t & 0x0f
+			if u.HopCounter, e = buf.ReadByte(); e != nil {
+				return e
+			}
+			pos = make([]byte, 4)
+		case 0x12: // XUDTS
+			if t, e = buf.ReadByte(); e != nil {
+				return e
+			}
+			u.Cause = Cause(t) | 0x0100
+			if u.HopCounter, e = buf.ReadByte(); e != nil {
+				return e
+			}
+			pos = make([]byte, 4)
 		default:
 			return fmt.Errorf("unknown SCCP message type(%x)", t)
 		}
 	}
 
-	pos := make([]byte, 3)
 	_, e := buf.Read(pos)
 	if e != nil {
 		return e
@@ -150,19 +218,19 @@ func (u *UnitData) unmarshal(d []byte) error {
 	buf.Read(d)
 	buf.Reset(d)
 
-	if _, e := buf.Seek(int64(pos[0]-3), io.SeekStart); e != nil {
+	if _, e := buf.Seek(int64(pos[0])-int64(len(pos)), io.SeekStart); e != nil {
 		return e
 	}
 	if u.CdPA, e = readSCCPAddr(buf); e != nil {
 		return e
 	}
-	if _, e := buf.Seek(int64(pos[1]-2), io.SeekStart); e != nil {
+	if _, e := buf.Seek(int64(pos[1])-int64(len(pos))+1, io.SeekStart); e != nil {
 		return e
 	}
 	if u.CgPA, e = readSCCPAddr(buf); e != nil {
 		return e
 	}
-	if _, e := buf.Seek(int64(pos[2]-1), io.SeekStart); e != nil {
+	if _, e := buf.Seek(int64(pos[2])-int64(len(pos))+2, io.SeekStart); e != nil {
 		return e
 	}
 	if t, e := buf.ReadByte(); e != nil {
