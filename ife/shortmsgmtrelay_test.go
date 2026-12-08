@@ -27,11 +27,11 @@ func TestMarshalJSONMT(t *testing.T) {
 	fmt.Println(string(b))
 	fmt.Println(mt)
 
-	mt = ife.MTForwardSMArg{}
-	e = json.Unmarshal(b, &mt)
+	component, e := (ife.MTForwardSMArg{}).NewFromJSON(b, mt.InvokeID)
 	if e != nil {
 		t.Fatal(e)
 	}
+	mt = component.(ife.MTForwardSMArg)
 	fmt.Println(mt)
 }
 
@@ -55,10 +55,10 @@ func TestMarshalJSONMO(t *testing.T) {
 	fmt.Println(string(b))
 	fmt.Println(mt)
 
-	mt = ife.MOForwardSMArg{}
-	e = json.Unmarshal(b, &mt)
+	component, e := (ife.MOForwardSMArg{}).NewFromJSON(b, mt.InvokeID)
 	if e != nil {
 		t.Fatal(e)
 	}
+	mt = component.(ife.MOForwardSMArg)
 	fmt.Println(mt)
 }

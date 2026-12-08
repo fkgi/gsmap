@@ -33,16 +33,17 @@ func TestMTForwardSMJSONAndASN1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var gotJSON ife.MTForwardSMArg
-	if err := json.Unmarshal(data, &gotJSON); err != nil {
+	component, err := (ife.MTForwardSMArg{}).NewFromJSON(data, arg.InvokeID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	gotJSON := component.(ife.MTForwardSMArg)
 	gotDA, ok := gotJSON.SMRPDA.(ife.RpIMSI)
 	if !ok || gotDA.IMSI != imsi {
 		t.Fatalf("unexpected JSON sm-RP-DA: %T %+v", gotJSON.SMRPDA, gotJSON.SMRPDA)
 	}
 
-	component, err := (ife.MTForwardSMArg{}).Unmarshal(4, nil, bytes.NewBuffer(arg.MarshalParam()))
+	component, err = (ife.MTForwardSMArg{}).Unmarshal(4, nil, bytes.NewBuffer(arg.MarshalParam()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,10 +76,11 @@ func TestMOForwardSMJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got ife.MOForwardSMArg
-	if err := json.Unmarshal(data, &got); err != nil {
+	component, err := (ife.MOForwardSMArg{}).NewFromJSON(data, arg.InvokeID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	got := component.(ife.MOForwardSMArg)
 	if _, ok := got.SMRPDA.(ife.RpSCAddress); !ok {
 		t.Fatalf("unexpected sm-RP-DA type: %T", got.SMRPDA)
 	}

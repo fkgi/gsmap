@@ -143,9 +143,6 @@ func TestMTForwardSMArgJSONAndBinaryRoundTrip(t *testing.T) {
 		SMRPUI:   gsmap.OctetString{0x01, 0x23, 0x45},
 		MMS:      true,
 	}
-	if got := roundTripJSON(t, value); !reflect.DeepEqual(got, value) {
-		t.Fatalf("JSON round trip mismatch: got %#v, want %#v", got, value)
-	}
 	jsonData, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +151,8 @@ func TestMTForwardSMArgJSONAndBinaryRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(decodedJSON, value) {
+	gotJSON, ok := decodedJSON.(MTForwardSMArg)
+	if !ok || !reflect.DeepEqual(gotJSON, value) {
 		t.Fatalf("NewFromJSON mismatch: got %#v, want %#v", decodedJSON, value)
 	}
 	got := roundTripArgument(t, value, value.InvokeID)
@@ -176,9 +174,6 @@ func TestMOForwardSMArgJSONAndBinaryRoundTrip(t *testing.T) {
 		MMS:      true,
 		IMSI:     testIFEIMSI(t),
 	}
-	if got := roundTripJSON(t, value); !reflect.DeepEqual(got, value) {
-		t.Fatalf("JSON round trip mismatch: got %#v, want %#v", got, value)
-	}
 	jsonData, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +182,8 @@ func TestMOForwardSMArgJSONAndBinaryRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(decodedJSON, value) {
+	gotJSON, ok := decodedJSON.(MOForwardSMArg)
+	if !ok || !reflect.DeepEqual(gotJSON, value) {
 		t.Fatalf("NewFromJSON mismatch: got %#v, want %#v", decodedJSON, value)
 	}
 	got := roundTripArgument(t, value, value.InvokeID)

@@ -361,7 +361,9 @@ func (se *SignalingPoint) Write(ud UnitData) error {
 	res := make(chan error)
 	seq := <-se.sequence
 	se.sequence <- seq + 1
-	ud.ReturnOnError = ErrorHandler != nil
+	if ErrorHandler == nil {
+		ud.ReturnOnError = false
+	}
 	c.msgQ <- &DATA{
 		na:     se.NetAppearance,
 		ctx:    c.ctx,

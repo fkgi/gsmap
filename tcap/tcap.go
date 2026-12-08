@@ -13,9 +13,6 @@ var (
 	// Response wait timer
 	Tw = time.Second * 30
 
-	// Return on error request flag
-	// RoE = true
-
 	// XUDT flag
 	ExtendedUDT = false
 )
@@ -200,11 +197,17 @@ func send(cdpa, cgpa xua.SCCPAddr, msg Message) (e error) {
 		if ExtendedUDT {
 			hop = 15
 		}
+		roe := false
+		switch msg.(type) {
+		case *TcBegin, *TcContinue:
+			roe = true
+		}
 		e = EndPoint.Write(xua.UnitData{
-			HopCounter: hop,
-			CdPA:       cdpa,
-			CgPA:       cgpa,
-			Data:       msg.marshalTc()})
+			HopCounter:    hop,
+			ReturnOnError: roe,
+			CdPA:          cdpa,
+			CgPA:          cgpa,
+			Data:          msg.marshalTc()})
 	}
 	if TraceTxMessage != nil {
 		TraceTxMessage(msg, e)
