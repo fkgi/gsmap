@@ -69,8 +69,8 @@ func TestXUDTRoundTrip(t *testing.T) {
 	if data[0] != 0x11 {
 		t.Fatalf("unexpected XUDT message type: %#x", data[0])
 	}
-	if data[3] != 7 {
-		t.Fatalf("invalid called party pointer: got %d, want 7", data[3])
+	if data[3] != 4 {
+		t.Fatalf("invalid called party pointer: got %d, want 4", data[3])
 	}
 
 	var got UnitData

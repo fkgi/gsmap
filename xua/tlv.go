@@ -81,7 +81,7 @@ func readAPC(r io.ReadSeeker, l uint16) (v []PointCode, e error) {
 				break
 			}
 			v[i].mask = byte(v[i].pc >> 24)
-			v[i].pc = v[i].pc & 0x0fff
+			v[i].pc = v[i].pc & 0x00ffffff
 		}
 	}
 	return
